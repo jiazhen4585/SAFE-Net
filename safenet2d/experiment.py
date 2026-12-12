@@ -15,7 +15,7 @@ from torch.utils.data import DataLoader
 from .data import BalancedBatches, SliceDataset, fitting_statistics, partition_digest, read_splits, seed_worker
 from .model import SafeNet2D
 
-MANUSCRIPT = "manuscript"
+ARCHITECTURE = "safenet2d_craf"
 DEFAULT_RECIPE = (0.01, 5e-4, 0.3)
 SEARCH_RECIPES = list(itertools.product((0.005, 0.01, 0.02), (1e-4, 5e-4), (0.2, 0.3)))
 
@@ -74,8 +74,8 @@ def save_predictions(path, rows, probabilities):
 
 def read_checkpoint(path, device, sequence=None, fold=None, expected_partition=None):
     state = torch.load(path, map_location="cpu", weights_only=True)
-    if not isinstance(state, dict) or state.get("architecture") != MANUSCRIPT:
-        raise ValueError("Expected a manuscript checkpoint from the packaged trainer")
+    if not isinstance(state, dict) or state.get("architecture") != ARCHITECTURE:
+        raise ValueError("Expected a safenet2d_craf checkpoint from the SAFE-Net 2D trainer")
     if sequence is not None and state["sequence"] != sequence:
         raise ValueError(f"{path} contains a {state['sequence']} checkpoint, expected {sequence}")
     if fold is not None and state["fold"] != fold:
@@ -156,7 +156,7 @@ def train(config, device):
                 best_rank = rank
                 temporary = output / "best.tmp"
                 torch.save({
-                    "architecture": MANUSCRIPT, "image_size": config.image_size, "sequence": config.sequence,
+                    "architecture": ARCHITECTURE, "image_size": config.image_size, "sequence": config.sequence,
                     "partition_sha256": partition,
                     "fold": config.fold, "seed": config.seed, "epoch": epoch, "candidate": candidate,
                     "recipe": recipe_dict, "normalization": dict(zip(("mean", "std"), normalization)),

@@ -1,4 +1,4 @@
-"""Index local MR-ART scans without assigning study folds."""
+"""Create a local index of MR-ART scans."""
 
 import argparse
 from pathlib import Path

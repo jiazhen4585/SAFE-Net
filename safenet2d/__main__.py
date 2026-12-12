@@ -61,7 +61,10 @@ def split_arguments(parser):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Prepare synthetic MRI inputs and inspect SAFE-Net 2D commands.",
+        epilog="Training, evaluation and image inference require the full FDSG, AAP and CRAF implementations.",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("make-demo", help="Create a one-fold synthetic input set for both sequences")
     demo.add_argument("--out", type=Path, required=True)
@@ -70,17 +73,17 @@ def main():
     fit.add_argument("--seed", type=int, default=17)
     fit.add_argument("--epochs", type=positive_integer, default=200)
     fit.add_argument("--workers", type=int, default=0)
-    fit.add_argument("--image-size", type=positive_integer, default=512, help="512 for the paper, smaller for debugging")
+    fit.add_argument("--image-size", type=positive_integer, default=512, help="Square input size in pixels (default 512, minimum 16)")
     fit.add_argument("--learning-rate", type=float, default=DEFAULT_RECIPE[0])
     fit.add_argument("--weight-decay", type=float, default=DEFAULT_RECIPE[1])
     fit.add_argument("--classifier-dropout", type=float, default=DEFAULT_RECIPE[2])
-    fit.add_argument("--search", action="store_true", help="Run the 12 candidates in S104")
+    fit.add_argument("--search", action="store_true", help="Try all 12 combinations of learning rate, weight decay and classifier dropout")
     score = commands.add_parser("evaluate", help="Evaluate all slices from a validation or test partition")
     split_arguments(score)
     score.add_argument("--checkpoint", type=Path, required=True)
     score.add_argument("--split", choices=("val", "test"), default="test")
     slice_parser = commands.add_parser("infer-slice", help="Score a prepared image or one axial NIfTI slice")
-    volume_parser = commands.add_parser("infer-volume", help="Apply the locked five-fold T1 or T2 Wuxi rule")
+    volume_parser = commands.add_parser("infer-volume", help="Score a T1 or T2 volume using five fold-specific models")
     for inference in (slice_parser, volume_parser):
         device_and_sequence(inference)
         inference.add_argument("--input", type=Path, required=True)

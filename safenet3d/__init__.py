@@ -1,1 +1,1 @@
-"""Data preparation for the separate adult MR-ART experiment."""
+"""Prepare adult MR-ART volumes for 3D classification."""

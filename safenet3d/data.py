@@ -1,4 +1,4 @@
-"""MR-ART public cohort manifests and volume preprocessing."""
+"""Index and preprocess adult MR-ART volumes."""
 
 import csv
 import re
@@ -39,7 +39,7 @@ def write_manifest(path, rows, fields=MANIFEST_FIELDS):
 
 
 def prepare_public_manifest(root, output):
-    """Index downloaded MR-ART v1.0.2 scans locally without a study split."""
+    """Index downloaded MR-ART v1.0.2 scans without assigning folds."""
     root = Path(root)
     condition_for = {value: key for key, value in ACQUISITIONS.items()}
     rows, seen_scans, seen_paths = [], set(), set()

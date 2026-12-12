@@ -1,4 +1,4 @@
-"""Ped-ART input preparation and patient-separated fitting partitions."""
+"""Prepare pediatric MRI slices and validate patient-level partitions."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class Slice:
 
 
 def read_splits(manifest, sequence):
-    """Read fixed patient-grouped splits without generating new study members."""
+    """Load the supplied splits and check patient and slice assignments."""
     manifest = Path(manifest)
     columns = {"sequence", "fold", "split", "subject_id", "path", "label"}
     folds = {}
@@ -149,7 +149,7 @@ def complete_volume_slices(path):
 
 
 def augment_slice(values):
-    """S32 geometry, in the stated order and with float half-intensity fill."""
+    """Scale, crop or pad, rotate and flip a slice with a fill intensity of 0.5."""
     image = Image.fromarray(values)
     width, height = image.size
     scale = random.uniform(0.75, 1.5)

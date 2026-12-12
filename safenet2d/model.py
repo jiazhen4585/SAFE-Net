@@ -8,39 +8,33 @@ from torch.nn import functional as F
 
 
 class AmplitudeFDSG(nn.Module):
-    """FDSG interface reserved for the full release."""
+    """FDSG interface. The implementation is planned for a future release."""
 
     def __init__(self, channels, gain=None):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("FDSG will be released after formal acceptance of the paper.")
+        raise NotImplementedError("FDSG is unavailable in this release of SAFE-Net.")
 
     def forward(self, x):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("FDSG will be released after formal acceptance of the paper.")
+        raise NotImplementedError("FDSG is unavailable in this release of SAFE-Net.")
 
 
 class AnisotropicArtifactPerception(nn.Module):
-    """AAP interface reserved for the full release."""
+    """AAP interface. The implementation is planned for a future release."""
 
     def __init__(self, channels, kernel_size):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("AAP will be released after formal acceptance of the paper.")
+        raise NotImplementedError("AAP is unavailable in this release of SAFE-Net.")
 
     def forward(self, x):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("AAP will be released after formal acceptance of the paper.")
+        raise NotImplementedError("AAP is unavailable in this release of SAFE-Net.")
 
 
 class CRAF(nn.Module):
-    """CRAF interface reserved for the full release."""
+    """CRAF interface. The implementation is planned for a future release."""
 
     def __init__(self, heads=None):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("CRAF will be released after formal acceptance of the paper.")
+        raise NotImplementedError("CRAF is unavailable in this release of SAFE-Net.")
 
     def forward(self, global_feature, local_tokens):
-        # The complete implementation will be released after formal acceptance of the paper.
-        raise NotImplementedError("CRAF will be released after formal acceptance of the paper.")
+        raise NotImplementedError("CRAF is unavailable in this release of SAFE-Net.")
 
 
 class _Residual(nn.Module):
@@ -67,7 +61,7 @@ class _SelfAttention(nn.Module):
         super().__init__()
         self.heads = heads
         self.head_width = 256 // heads
-        # Retain the source implementation's embedding-width scaling.
+        # Scale attention by the inverse square root of the embedding width.
         self.scale = 256 ** -0.5
         self.to_qkv = nn.Linear(256, 3 * 256, bias=False)
         self.to_out = nn.Sequential(nn.Linear(256, 256), nn.Dropout(dropout))
@@ -125,10 +119,10 @@ class _BasicBlock(nn.Module):
 class SafeNet2D(nn.Module):
     """Map grayscale slices to two logits, with artifact presence at index 1.
 
-    ``image_size`` defines the reference learned grid. In the manuscript setting
-    it is 512, which gives a 32 by 32 grid. Smaller grids can be explicitly
-    configured for development and must match on checkpoint reload. Images are
-    reflect-padded at the right and bottom to a multiple of the patch width.
+    ``image_size`` sets the learned patch grid. The default of 512 gives a
+    32 by 32 grid. The grid must match the one used to train the checkpoint.
+    Reflection padding extends the right and bottom edges to a multiple of
+    the patch width when needed.
     """
 
     def __init__(

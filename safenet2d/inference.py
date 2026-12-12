@@ -1,4 +1,4 @@
-"""Slice inference and the S150 five-fold rules for complete volumes."""
+"""Score a single MRI slice or aggregate five models' predictions for a volume."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from .data import complete_volume_slices, model_input, read_slice, resize_slice
-from .experiment import MANUSCRIPT, read_checkpoint
+from .experiment import ARCHITECTURE, read_checkpoint
 
 
 @torch.inference_mode()
@@ -17,7 +17,7 @@ def infer_slice(path, checkpoint, sequence, device, slice_index=None):
     probability = model(tensor).float().softmax(1)[0, 1].item()
     if not np.isfinite(probability):
         raise RuntimeError("Model produced a nonfinite probability")
-    return {"sequence": sequence, "architecture": MANUSCRIPT, "probability": probability,
+    return {"sequence": sequence, "architecture": ARCHITECTURE, "probability": probability,
             "artifact_present": int(probability >= 0.5)}
 
 
@@ -53,6 +53,6 @@ def infer_volume(path, checkpoints, sequence, device, batch_size=8):
         fold_probabilities.append(probabilities)
         del model
     score, cutoff = aggregate_probabilities(np.asarray(fold_probabilities, dtype=np.float32), sequence)
-    return {"sequence": sequence, "architecture": MANUSCRIPT, "score": score, "threshold": cutoff,
+    return {"sequence": sequence, "architecture": ARCHITECTURE, "score": score, "threshold": cutoff,
             "artifact_present": int(score >= cutoff), "slice_indices": indices.tolist(),
             "fold_probabilities": fold_probabilities}
