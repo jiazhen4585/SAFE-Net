@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+demo/
+runs/
+server_checks/
+*.nii
+*.nii.gz
+*.pt
+*.pth
