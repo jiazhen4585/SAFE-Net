@@ -12,14 +12,16 @@ You can run the [preprocessing examples](PREPROCESSING.md) and calculate volume 
 
 **Ped-ART and the Wuxi external cohort.** The participating institutions share responsibility for protecting pediatric data and governing their use. These images and patient-level records are currently unavailable for unrestricted public download. Access remains subject to the institutions' approvals, consent conditions, and data-use agreements. The planned release of inference code and weights will allow researchers to use their own images without access to the study cohorts.
 
-**MR-ART.** [Download MR-ART v1.0.2 from OpenNeuro (ds004173)](https://openneuro.org/datasets/ds004173/versions/1.0.2). The repository does not redistribute MRI scans. The [adult preparation command](safenet3d/README.md) reads a local copy.
+**MR-ART.** [Download MR-ART v1.0.2 from OpenNeuro (ds004173)](https://openneuro.org/datasets/ds004173/versions/1.0.2). The [adult preparation command](safenet3d/README.md) reads a local copy.
+
+This release contains no study images or dataset split manifests. Keep your images, participant identifiers, split files, and predictions outside version control.
 
 ## Repository layout
 
 | Directory | Contents |
 | --- | --- |
 | [`safenet2d/`](safenet2d/) | Manuscript SAFE-Net architecture with a CRAF fusion interface, pediatric T1WI and T2WI slice workflows, and five-fold complete-volume scoring. |
-| [`safenet3d/`](safenet3d/) | Local data preparation and a participant-grouped reference split for adult MR-ART. |
+| [`safenet3d/`](safenet3d/) | Local scan indexing and volume preprocessing for the separate adult MR-ART experiment. |
 
 ## Getting started
 
@@ -37,7 +39,7 @@ Generate a small synthetic dataset for inspecting the 2D input format.
 python -m safenet2d make-demo --out demo/2d
 ```
 
-The [adult MR-ART notes](safenet3d/README.md) describe how to prepare a local volume manifest.
+The [adult MR-ART notes](safenet3d/README.md) describe how to index locally downloaded volumes.
 
 ## Pediatric training protocol
 

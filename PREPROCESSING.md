@@ -1,6 +1,6 @@
 # Data preprocessing
 
-See [Data availability](README.md#data-availability) for the access conditions on Ped-ART and the Wuxi cohort. The examples below use synthetic pediatric inputs and a user-supplied local copy of [MR-ART v1.0.2](https://openneuro.org/datasets/ds004173/versions/1.0.2). No study images are included.
+See [Data availability](README.md#data-availability) for the access conditions on Ped-ART and the Wuxi cohort. The examples below use synthetic pediatric inputs and a user-supplied local copy of [MR-ART v1.0.2](https://openneuro.org/datasets/ds004173/versions/1.0.2). Prepare manifests locally. This release includes no study images or split assignments.
 
 ## Pediatric 2D slice classification
 
@@ -39,7 +39,7 @@ print(slice_image.shape, indices.tolist(), first_volume_image.shape)
 
 ## Adult MR-ART inputs
 
-The separate adult dataset uses a target grid of `32 × 224 × 224` in depth, height, and width, as specified in the manuscript. The loader converts stored array order to ZYX for the tensor, applies a whole-volume z-score, and uses area interpolation to reach that grid. The output is a single-channel tensor shaped `[1, 32, 224, 224]`. Effective voxel spacing depends on the source volume. [Implementation](safenet3d/data.py) · [Manifest command and split scope](safenet3d/README.md)
+The separate adult dataset uses a target grid of `32 × 224 × 224` in depth, height, and width, as specified in the manuscript. The loader converts stored array order to ZYX for the tensor, applies a whole-volume z-score, and uses area interpolation to reach that grid. The output is a single-channel tensor shaped `[1, 32, 224, 224]`. Effective voxel spacing depends on the source volume. [Implementation](safenet3d/data.py) · [Local scan indexing](safenet3d/README.md)
 
 ```python
 from safenet3d.data import read_volume

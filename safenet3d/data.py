@@ -1,6 +1,7 @@
 """MR-ART public cohort manifests and volume preprocessing."""
 
 import csv
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +15,8 @@ from torch.utils.data import Dataset
 
 MODEL_SHAPE = (32, 224, 224)
 ACQUISITIONS = {"STAND": "standard", "HM1": "headmotion1", "HM2": "headmotion2"}
-MANIFEST_FIELDS = ("fold", "split", "subject_id", "condition", "path")
+INDEX_FIELDS = ("subject_id", "condition", "path")
+MANIFEST_FIELDS = ("fold", "split") + INDEX_FIELDS
 
 
 @dataclass(frozen=True)
@@ -28,30 +30,35 @@ class Volume:
         return int(self.condition != "STAND")
 
 
-def write_manifest(path, rows):
+def write_manifest(path, rows, fields=MANIFEST_FIELDS):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=MANIFEST_FIELDS)
+        writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
 
 
 def prepare_public_manifest(root, output):
-    """Resolve the participant folds against an MR-ART v1.0.2 checkout."""
-    expected = Path(__file__).with_name("mrart_folds.csv")
-    with expected.open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    paths_by_name = defaultdict(list)
-    for path in root.rglob("*_T1w.nii.gz"):
-        paths_by_name[path.name].append(path.resolve())
-    for row in rows:
-        acquisition = ACQUISITIONS[row["condition"]]
-        name = f"{row['subject_id']}_acq-{acquisition}_T1w.nii.gz"
-        matches = paths_by_name[name]
-        if len(matches) != 1:
-            raise ValueError(f"Expected one MR-ART file named {name}; found {len(matches)} under {root}")
-        row["path"] = matches[0]
-    write_manifest(output, rows)
+    """Index downloaded MR-ART v1.0.2 scans locally without a study split."""
+    root = Path(root)
+    condition_for = {value: key for key, value in ACQUISITIONS.items()}
+    rows, seen_scans, seen_paths = [], set(), set()
+    for path in sorted(root.rglob("sub-*_acq-*_T1w.nii.gz")):
+        match = re.fullmatch(r"(sub-[A-Za-z0-9]+)_acq-([A-Za-z0-9]+)_T1w\.nii\.gz", path.name)
+        if not match or match[2] not in condition_for:
+            continue
+        subject, condition = match[1], condition_for[match[2]]
+        if not path.is_file():
+            raise ValueError(f"Missing local file for {path.name}")
+        resolved = path.resolve()
+        if (subject, condition) in seen_scans or resolved in seen_paths:
+            raise ValueError(f"Duplicate MR-ART scan for {subject} and {condition}")
+        seen_scans.add((subject, condition))
+        seen_paths.add(resolved)
+        rows.append(dict(subject_id=subject, condition=condition, path=resolved))
+    if not rows:
+        raise ValueError(f"No MR-ART T1w scans found under {root}")
+    write_manifest(Path(output), rows, fields=INDEX_FIELDS)
 
 
 def read_fold(path, fold):
