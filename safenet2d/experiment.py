@@ -12,7 +12,7 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from .data import BalancedBatches, SliceDataset, fitting_statistics, read_splits, seed_worker
+from .data import BalancedBatches, SliceDataset, fitting_statistics, partition_digest, read_splits, seed_worker
 from .model import SafeNet2D
 
 MANUSCRIPT = "manuscript"
@@ -43,8 +43,8 @@ def metrics(labels, probabilities):
         "sensitivity": sensitivity,
         "specificity": specificity,
         "balanced_accuracy": (sensitivity + specificity) / 2,
-        "ppv": tp / (tp + fp) if tp + fp else 0.0,
-        "npv": tn / (tn + fn) if tn + fn else 0.0,
+        "ppv": tp / (tp + fp) if tp + fp else None,
+        "npv": tn / (tn + fn) if tn + fn else None,
         "f1": (2 * tp) / (2 * tp + fp + fn),
         "auc": float(roc_auc_score(label, probability)),
         "tp": tp, "tn": tn, "fp": fp, "fn": fn, "n": len(label),
@@ -72,7 +72,7 @@ def save_predictions(path, rows, probabilities):
             writer.writerow([row.subject_id, str(row.path), row.index, row.label, probability, int(probability >= 0.5)])
 
 
-def read_checkpoint(path, device, sequence=None, fold=None):
+def read_checkpoint(path, device, sequence=None, fold=None, expected_partition=None):
     state = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(state, dict) or state.get("architecture") != MANUSCRIPT:
         raise ValueError("Expected a manuscript checkpoint from the packaged trainer")
@@ -80,6 +80,8 @@ def read_checkpoint(path, device, sequence=None, fold=None):
         raise ValueError(f"{path} contains a {state['sequence']} checkpoint, expected {sequence}")
     if fold is not None and state["fold"] != fold:
         raise ValueError(f"{path} contains outer fold {state['fold']}, expected {fold}")
+    if expected_partition is not None and state.get("partition_sha256") != expected_partition:
+        raise ValueError("Cannot verify the evaluation partition against the training checkpoint")
     normalization = state["normalization"]
     image_size = state["image_size"]
     model = SafeNet2D(image_size=image_size, classifier_dropout=state["recipe"]["classifier_dropout"])
@@ -138,6 +140,7 @@ def train(config, device):
     if config.search and (config.learning_rate, config.weight_decay, config.classifier_dropout) != DEFAULT_RECIPE:
         raise ValueError("Use the predefined candidate grid or a single recipe")
     rows = read_splits(config.manifest, config.sequence)[config.fold]
+    partition = partition_digest(rows, config.manifest)
     normalization = fitting_statistics(rows["fit"], config.image_size)
     output.mkdir(parents=True, exist_ok=False)
     recipes = SEARCH_RECIPES if config.search else [(config.learning_rate, config.weight_decay, config.classifier_dropout)]
@@ -154,6 +157,7 @@ def train(config, device):
                 temporary = output / "best.tmp"
                 torch.save({
                     "architecture": MANUSCRIPT, "image_size": config.image_size, "sequence": config.sequence,
+                    "partition_sha256": partition,
                     "fold": config.fold, "seed": config.seed, "epoch": epoch, "candidate": candidate,
                     "recipe": recipe_dict, "normalization": dict(zip(("mean", "std"), normalization)),
                     "validation": values, "model": model.state_dict(),
@@ -169,8 +173,12 @@ def train(config, device):
 
 
 def evaluate(manifest, sequence, fold, split, checkpoint, output, device, batch_size=8):
-    rows = read_splits(manifest, sequence)[fold][split]
-    model, image_size, normalization = read_checkpoint(checkpoint, device, sequence=sequence, fold=fold)
+    partitions = read_splits(manifest, sequence)[fold]
+    rows = partitions[split]
+    model, image_size, normalization = read_checkpoint(
+        checkpoint, device, sequence=sequence, fold=fold,
+        expected_partition=partition_digest(partitions, manifest),
+    )
     loader = DataLoader(SliceDataset(rows, image_size, normalization), batch_size=batch_size)
     values, probabilities = evaluate_batches(model, loader, device)
     output = Path(output)

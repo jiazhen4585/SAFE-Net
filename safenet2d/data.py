@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
 import math
 import random
 from dataclasses import dataclass
@@ -29,6 +31,8 @@ def read_splits(manifest, sequence):
     manifest = Path(manifest)
     columns = {"sequence", "fold", "split", "subject_id", "path", "label"}
     folds = {}
+    source_subject = {}
+    slice_label = {}
     with manifest.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         if not columns.issubset(reader.fieldnames or []):
@@ -45,6 +49,10 @@ def read_splits(manifest, sequence):
             if not subject or not row["path"].strip() or (index is not None and index < 0):
                 raise ValueError(f"Invalid subject, input path, or slice index on line {line}")
             path = (manifest.parent / row["path"]).resolve()
+            if source_subject.setdefault(path, subject) != subject:
+                raise ValueError(f"One image or volume has multiple subject IDs on line {line}")
+            if slice_label.setdefault((path, index), label) != label:
+                raise ValueError(f"Conflicting labels for one slice on line {line}")
             partitions = folds.setdefault(fold, {"fit": [], "val": [], "test": []})
             partitions[split].append(Slice(path, subject, label, index))
     if not folds:
@@ -68,9 +76,26 @@ def read_splits(manifest, sequence):
             raise ValueError("A child appears in more than one outer test fold")
         outer_subjects.update(test_subjects)
         case_sets.append(subjects)
+        if len(folds) == 5 and inputs != slice_label.keys():
+            raise ValueError("Each complete five-fold partition must cover the same slices")
     if len(folds) == 5 and any(subjects != outer_subjects for subjects in case_sets):
         raise ValueError("Each complete five-fold partition must cover the same subjects")
     return folds
+
+
+def partition_digest(rows, manifest):
+    """Bind held-out evaluation to this fold without storing the input records."""
+    root = Path(manifest).resolve().parent
+    records = []
+    for role, samples in rows.items():
+        for sample in samples:
+            path = sample.path
+            if path.is_relative_to(root):
+                path = path.relative_to(root)
+            records.append((role, sample.subject_id, path.as_posix(),
+                            -1 if sample.index is None else sample.index, sample.label))
+    encoded = json.dumps(sorted(records), separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def scaled_image(values):

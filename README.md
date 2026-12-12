@@ -45,7 +45,7 @@ The [adult MR-ART notes](safenet3d/README.md) describe how to index locally down
 
 The training entry point covers one sequence and one outer fold at a time. Its default runs one configuration. The `--search` flag selects the 12-candidate grid in Supplementary Tables S31 and S104. The reference protocol uses seed 17, 200 epochs, and batches of eight slices. Only the fitting sampler balances the classes. Checkpoints are ranked by validation ROC-AUC, then balanced accuracy at 0.50, then the earliest epoch.
 
-Evaluation returns per-fold metrics. To summarize the five held-out folds as in the manuscript, compute each metric within each fold and report the unweighted mean and sample standard deviation across the five values. The preview contains no pediatric study splits or prediction records.
+Evaluation returns per-fold metrics. To summarize the five held-out folds as in the manuscript, compute each metric within each fold and report the unweighted mean and sample standard deviation across the five values. If a fold has no predicted positives or no predicted negatives, the corresponding PPV or NPV is undefined and recorded as JSON `null`. The preview contains no pediatric study splits or prediction records.
 
 ## Pediatric complete-volume scoring
 

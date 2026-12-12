@@ -15,6 +15,8 @@ The manifest schema is `sequence,fold,split,subject_id,path,label,slice_index`. 
 
 Code folds 0–4 correspond to manuscript folds 1–5. Keep all slices, linked series, and repeat examinations of each child in one role per fold. Each child belongs to the outer test set exactly once per sequence. Keep the manifest unchanged between training and evaluation. The loader relies on the supplied subject identifiers. The demo contains only fold 0 and omits the optional NIfTI index column for its PNG rows.
 
+The loader checks that a source file belongs to one subject, a slice has a consistent label across folds, and complete five-fold manifests cover the same inputs. It cannot link copies of an image saved under different paths. The trainer saves a SHA-256 digest of the selected fold's roles, identifiers, image paths, indices, and labels. Evaluation checks this digest before using a checkpoint. This check covers manifest records and does not verify image contents. Standalone image inference requires no study manifest.
+
 ## Pediatric complete-volume scoring
 
 The five-model scoring step follows Supplementary Table S150. Every fold processes the same eligible axial slices and uses its own fitting normalization. The reference raw-volume adapter clips and scales by the **whole volume's** 2nd and 98th percentiles, retains planes with a nonzero value after scaling, rotates each plane 90 degrees counterclockwise in its stored array, and applies square Lanczos resizing. The JSON output includes the retained source indices and a probability row for each of the five folds. [Slice preparation](safenet2d/data.py) · [Volume scoring](safenet2d/inference.py)
