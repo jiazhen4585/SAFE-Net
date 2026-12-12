@@ -2,66 +2,23 @@
 
 from pathlib import Path
 
-import nibabel as nib
 import numpy as np
 import torch
-from PIL import Image
 
-from .data import model_input, read_slice, resize_slice, scaled_image
-from .experiment import LEGACY_CRAF, read_checkpoint
-
-
-def legacy_resize(values, image_size):
-    """Match the archived uint8 bicubic fit and mid-gray letterbox."""
-    image = Image.fromarray((values * 255).astype(np.uint8))
-    scale = min(image_size / image.width, image_size / image.height)
-    width, height = (max(1, int(edge * scale)) for edge in image.size)
-    canvas = Image.new("L", (image_size, image_size), 128)
-    resized = image.resize((width, height), Image.Resampling.BICUBIC)
-    canvas.paste(resized, ((image_size - width) // 2, (image_size - height) // 2))
-    return np.asarray(canvas, dtype=np.float32) / 255.0
+from .data import complete_volume_slices, model_input, read_slice, resize_slice
+from .experiment import MANUSCRIPT, read_checkpoint
 
 
 @torch.inference_mode()
-def infer_slice(path, checkpoint, sequence, device, architecture, slice_index=None):
-    model, size, normalization = read_checkpoint(checkpoint, device, architecture, sequence)
-    if architecture == LEGACY_CRAF:
-        if slice_index is None:
-            with Image.open(path) as image:
-                raw = np.asarray(image.convert("L"), dtype=np.float32) / 255
-        else:
-            indices, slices, _ = complete_volume_slices(path, architecture)
-            matches = np.flatnonzero(indices == slice_index)
-            if not matches.size:
-                raise ValueError(f"Slice {slice_index} did not pass historical volume preprocessing")
-            raw = slices[int(matches[0])]
-        values = legacy_resize(raw, size)
-    else:
-        values = read_slice(path, slice_index, size)
+def infer_slice(path, checkpoint, sequence, device, slice_index=None):
+    model, size, normalization = read_checkpoint(checkpoint, device, sequence)
+    values = read_slice(path, slice_index, size)
     tensor = model_input(values, *normalization).unsqueeze(0).to(device)
     probability = model(tensor).float().softmax(1)[0, 1].item()
     if not np.isfinite(probability):
         raise RuntimeError("Model produced a nonfinite probability")
-    return {"sequence": sequence, "architecture": architecture, "probability": probability,
+    return {"sequence": sequence, "architecture": MANUSCRIPT, "probability": probability,
             "artifact_present": int(probability >= 0.5)}
-
-
-def complete_volume_slices(path, architecture):
-    image = nib.load(path)
-    values = image.get_fdata(dtype=np.float32)
-    if values.ndim != 3 or not np.isfinite(values).all():
-        raise ValueError("Expected one finite 3D NIfTI volume")
-    if architecture == LEGACY_CRAF:
-        positive = values[values > 0]
-        if positive.size < 10:
-            raise ValueError("Expected at least ten positive voxels for historical preprocessing")
-        mapped = scaled_image(values, 1, 99, reference=positive)
-        # The historical pipeline discarded slices that were empty in the uint8 export.
-        indices = np.flatnonzero(np.any(mapped >= (1 / 255), axis=(0, 1)))
-        return indices, [mapped[:, :, index] for index in indices], legacy_resize
-    mapped = scaled_image(values, 2, 98)
-    indices = np.flatnonzero(np.any(mapped > 0, axis=(0, 1)))
-    return indices, [np.rot90(mapped[:, :, index]) for index in indices], resize_slice
 
 
 def aggregate_probabilities(probabilities, sequence):
@@ -79,23 +36,23 @@ def aggregate_probabilities(probabilities, sequence):
 
 
 @torch.inference_mode()
-def infer_volume(path, checkpoints, sequence, device, architecture, batch_size=8):
+def infer_volume(path, checkpoints, sequence, device, batch_size=8):
     if len(checkpoints) != 5 or len({Path(path).resolve() for path in checkpoints}) != 5:
         raise ValueError("Supply five distinct checkpoints in outer-fold order 0–4")
-    indices, slices, resize = complete_volume_slices(path, architecture)
+    indices, slices = complete_volume_slices(path)
     if not len(slices):
         raise ValueError(f"No eligible slices in {path}")
     fold_probabilities = []
     for fold, checkpoint in enumerate(checkpoints):
-        model, size, normalization = read_checkpoint(checkpoint, device, architecture, sequence, fold)
+        model, size, normalization = read_checkpoint(checkpoint, device, sequence, fold)
         probabilities = []
         for start in range(0, len(slices), batch_size):
             selected = slices[start:start + batch_size]
-            tensor = torch.stack([model_input(resize(plane, size), *normalization) for plane in selected])
+            tensor = torch.stack([model_input(resize_slice(plane, size), *normalization) for plane in selected])
             probabilities.extend(model(tensor.to(device)).float().softmax(1)[:, 1].cpu().tolist())
         fold_probabilities.append(probabilities)
         del model
     score, cutoff = aggregate_probabilities(np.asarray(fold_probabilities, dtype=np.float32), sequence)
-    return {"sequence": sequence, "architecture": architecture, "score": score, "threshold": cutoff,
+    return {"sequence": sequence, "architecture": MANUSCRIPT, "score": score, "threshold": cutoff,
             "artifact_present": int(score >= cutoff), "slice_indices": indices.tolist(),
             "fold_probabilities": fold_probabilities}

@@ -4,13 +4,12 @@ import csv
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-import random
 
 import nibabel as nib
 import numpy as np
 import torch
 from torch.nn import functional as F
-from torch.utils.data import Dataset, Sampler
+from torch.utils.data import Dataset
 
 
 MODEL_SHAPE = (32, 224, 224)
@@ -38,7 +37,7 @@ def write_manifest(path, rows):
 
 
 def prepare_public_manifest(root, output):
-    """Resolve the archived participant folds against an MR-ART v1.0.2 checkout."""
+    """Resolve the participant folds against an MR-ART v1.0.2 checkout."""
     expected = Path(__file__).with_name("mrart_folds.csv")
     with expected.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -108,25 +107,3 @@ class VolumeDataset(Dataset):
     def __getitem__(self, index):
         row = self.records[index]
         return read_volume(row.path), row.label, row.subject, row.condition
-
-
-class BalancedBatchSampler(Sampler):
-    def __init__(self, records, batch_size):
-        if batch_size < 2 or batch_size % 2:
-            raise ValueError("MR-ART balanced batches require an even batch size of at least two")
-        self.batch_size = batch_size
-        self.standard = [index for index, row in enumerate(records) if row.label == 0]
-        self.motion = [index for index, row in enumerate(records) if row.label == 1]
-        self.batches = len(records) // batch_size
-        if not self.standard or not self.motion or not self.batches:
-            raise ValueError("One full training batch and both acquisition classes are required")
-
-    def __len__(self):
-        return self.batches
-
-    def __iter__(self):
-        half = self.batch_size // 2
-        for _ in range(self.batches):
-            batch = random.choices(self.standard, k=half) + random.choices(self.motion, k=half)
-            random.shuffle(batch)
-            yield batch

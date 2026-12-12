@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from .experiment import DEFAULT_RECIPE, LEGACY_CRAF, MANUSCRIPT, evaluate, train, write_json
+from .experiment import DEFAULT_RECIPE, evaluate, train, write_json
 from .inference import infer_slice, infer_volume
 
 
@@ -84,7 +84,6 @@ def main():
     for inference in (slice_parser, volume_parser):
         device_and_sequence(inference)
         inference.add_argument("--input", type=Path, required=True)
-        inference.add_argument("--architecture", choices=(MANUSCRIPT, LEGACY_CRAF), default=MANUSCRIPT)
         inference.add_argument("--out", type=Path)
     slice_parser.add_argument("--checkpoint", type=Path, required=True)
     slice_parser.add_argument("--slice-index", type=int)
@@ -104,9 +103,9 @@ def main():
     if args.command == "evaluate":
         result = evaluate(args.manifest, args.sequence, args.fold, args.split, args.checkpoint, args.out, device, args.batch_size)
     elif args.command == "infer-slice":
-        result = infer_slice(args.input, args.checkpoint, args.sequence, device, args.architecture, args.slice_index)
+        result = infer_slice(args.input, args.checkpoint, args.sequence, device, args.slice_index)
     else:
-        result = infer_volume(args.input, args.checkpoints, args.sequence, device, args.architecture, args.batch_size)
+        result = infer_volume(args.input, args.checkpoints, args.sequence, device, args.batch_size)
     if args.command != "evaluate" and args.out:
         write_json(args.out, result)
     else:

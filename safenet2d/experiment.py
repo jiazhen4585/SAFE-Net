@@ -16,7 +16,6 @@ from .data import BalancedBatches, SliceDataset, fitting_statistics, read_splits
 from .model import SafeNet2D
 
 MANUSCRIPT = "manuscript"
-LEGACY_CRAF = "legacy_craf_amp"
 DEFAULT_RECIPE = (0.01, 5e-4, 0.3)
 SEARCH_RECIPES = list(itertools.product((0.005, 0.01, 0.02), (1e-4, 5e-4), (0.2, 0.3)))
 
@@ -73,31 +72,18 @@ def save_predictions(path, rows, probabilities):
             writer.writerow([row.subject_id, str(row.path), row.index, row.label, probability, int(probability >= 0.5)])
 
 
-def read_checkpoint(path, device, architecture=MANUSCRIPT, sequence=None, fold=None):
+def read_checkpoint(path, device, sequence=None, fold=None):
     state = torch.load(path, map_location="cpu", weights_only=True)
-    if architecture == MANUSCRIPT:
-        if not isinstance(state, dict) or state.get("architecture") != MANUSCRIPT:
-            raise ValueError("Expected a manuscript checkpoint from the packaged trainer")
-        if sequence is not None and state["sequence"] != sequence:
-            raise ValueError(f"{path} contains a {state['sequence']} checkpoint, expected {sequence}")
-        if fold is not None and state["fold"] != fold:
-            raise ValueError(f"{path} contains outer fold {state['fold']}, expected {fold}")
-        normalization = state["normalization"]
-        image_size = state["image_size"]
-        model = SafeNet2D(
-            architecture=MANUSCRIPT, image_size=image_size,
-            classifier_dropout=state["recipe"]["classifier_dropout"],
-        )
-    elif architecture == LEGACY_CRAF:
-        if not isinstance(state, dict):
-            raise ValueError("Expected an archived CRAF state dictionary")
-        if state.get("architecture") == MANUSCRIPT:
-            raise ValueError("Use the manuscript architecture to load this checkpoint")
-        image_size, normalization = 512, {"mean": 0.485, "std": 0.229}
-        model = SafeNet2D(architecture=LEGACY_CRAF)
-    else:
-        raise ValueError(f"Unknown architecture {architecture}")
-    model.load_state_dict(state.get("model", state), strict=True)
+    if not isinstance(state, dict) or state.get("architecture") != MANUSCRIPT:
+        raise ValueError("Expected a manuscript checkpoint from the packaged trainer")
+    if sequence is not None and state["sequence"] != sequence:
+        raise ValueError(f"{path} contains a {state['sequence']} checkpoint, expected {sequence}")
+    if fold is not None and state["fold"] != fold:
+        raise ValueError(f"{path} contains outer fold {state['fold']}, expected {fold}")
+    normalization = state["normalization"]
+    image_size = state["image_size"]
+    model = SafeNet2D(image_size=image_size, classifier_dropout=state["recipe"]["classifier_dropout"])
+    model.load_state_dict(state["model"], strict=True)
     return model.to(device).eval(), image_size, (float(normalization["mean"]), float(normalization["std"]))
 
 
@@ -112,10 +98,7 @@ def fit_candidate(rows, normalization, recipe, config, device, on_improvement):
     torch.backends.cudnn.deterministic = True
 
     learning_rate, weight_decay, classifier_dropout = recipe
-    model = SafeNet2D(
-        architecture=MANUSCRIPT, image_size=config.image_size,
-        classifier_dropout=classifier_dropout,
-    ).to(device)
+    model = SafeNet2D(image_size=config.image_size, classifier_dropout=classifier_dropout).to(device)
     optimizer = torch.optim.SGD(model.parameters(), lr=learning_rate, momentum=0.9, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=200, eta_min=1e-4)
     criterion = nn.CrossEntropyLoss()

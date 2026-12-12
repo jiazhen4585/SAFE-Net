@@ -73,17 +73,15 @@ def read_splits(manifest, sequence):
     return folds
 
 
-def scaled_image(values, low_quantile, high_quantile, reference=None):
+def scaled_image(values):
+    """Clip finite intensities at P2 and P98 and rescale to [0, 1]."""
     values = np.asarray(values, dtype=np.float32)
-    if not np.isfinite(values).all():
-        raise ValueError("MRI contains NaN or infinite intensities")
-    reference = values if reference is None else reference
-    if not reference.size:
-        return np.zeros_like(values)
-    low, high = np.percentile(reference, (low_quantile, high_quantile))
+    if not values.size or not np.isfinite(values).all():
+        raise ValueError("Expected nonempty MRI data with finite intensities")
+    low, high = np.percentile(values, (2, 98))
     if high <= low:
         return np.zeros_like(values)
-    return np.clip((values - low) / (high - low), 0, 1)
+    return np.clip((values - low) / (high - low), 0, 1).astype(np.float32, copy=False)
 
 
 def resize_slice(values, image_size):
@@ -92,19 +90,37 @@ def resize_slice(values, image_size):
     return np.clip(np.asarray(image, dtype=np.float32), 0.0, 1.0)
 
 
+def open_axial_volume(path):
+    """Read a 3D NIfTI whose stored final axis indexes axial slices."""
+    volume = nib.load(path)
+    if len(volume.shape) != 3:
+        raise ValueError(f"Expected a scalar 3D NIfTI volume: {path}")
+    if nib.aff2axcodes(volume.affine)[-1] not in {"S", "I"}:
+        raise ValueError(f"The last stored axis must run inferior–superior for axial slices: {path}")
+    return volume
+
+
 def read_slice(path, index, image_size):
     path = Path(path)
     if path.name.lower().endswith((".nii", ".nii.gz")):
-        volume = nib.load(path)
-        if len(volume.shape) != 3 or index is None or not 0 <= index < volume.shape[-1]:
-            raise ValueError(f"Expected a 3D NIfTI and valid zero-based axial index for {path}")
-        values = scaled_image(np.asarray(volume.dataobj[:, :, index]), 2, 98)
+        volume = open_axial_volume(path)
+        if index is None or not 0 <= index < volume.shape[-1]:
+            raise ValueError(f"Expected a valid zero-based axial index for {path}")
+        values = scaled_image(np.asarray(volume.dataobj[:, :, index]))
     else:
         if index is not None:
             raise ValueError(f"slice_index applies to NIfTI only: {path}")
         with Image.open(path) as image:
             values = np.asarray(image.convert("L"), dtype=np.float32) / 255.0
     return resize_slice(values, image_size)
+
+
+def complete_volume_slices(path):
+    """Prepare a shared set of nonblank stored axial planes for five models."""
+    volume = open_axial_volume(path)
+    mapped = scaled_image(volume.get_fdata(dtype=np.float32))
+    indices = np.flatnonzero(np.any(mapped > 0, axis=(0, 1)))
+    return indices, [np.rot90(mapped[:, :, index]) for index in indices]
 
 
 def augment_slice(values):

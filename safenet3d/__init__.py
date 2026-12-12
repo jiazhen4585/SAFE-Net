@@ -1,1 +1,1 @@
-"""Adult MR-ART volumetric SAFE-Net experiment."""
+"""Data preparation for the separate adult MR-ART experiment."""
