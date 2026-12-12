@@ -1,5 +1,7 @@
 # Data preprocessing
 
+See [Data availability](README.md#data-availability) for the access conditions on Ped-ART and the Wuxi cohort. The examples below use synthetic pediatric inputs and a user-supplied local copy of [MR-ART v1.0.2](https://openneuro.org/datasets/ds004173/versions/1.0.2). No study images are included.
+
 ## Pediatric 2D slice classification
 
 The primary slice pipeline follows the manuscript's Preprocessing section and Supplementary Tables S17 and S32. T1WI and T2WI are processed as separate sequences. [Implementation](safenet2d/data.py)
@@ -11,9 +13,13 @@ The primary slice pipeline follows the manuscript's Preprocessing section and Su
 
 The manifest schema is `sequence,fold,split,subject_id,path,label,slice_index`. Use `T1` or `T2`, folds `0` through `4`, and the roles `fit`, `val`, and `test`. Label `0` means artifact-free and `1` means artifact-present. Paths are relative to the manifest directory unless absolute. Leave `slice_index` empty for a prepared grayscale image. Use a stable subject identifier across all scans and slices from a child.
 
+Code folds 0–4 correspond to manuscript folds 1–5. Keep all slices, linked series, and repeat examinations of each child in one role per fold. Each child belongs to the outer test set exactly once per sequence. Keep the manifest unchanged between training and evaluation. The loader relies on the supplied subject identifiers. The demo contains only fold 0 and omits the optional NIfTI index column for its PNG rows.
+
 ## Pediatric complete-volume scoring
 
 The five-model scoring step follows Supplementary Table S150. Every fold processes the same eligible axial slices and uses its own fitting normalization. The reference raw-volume adapter clips and scales by the **whole volume's** 2nd and 98th percentiles, retains planes with a nonzero value after scaling, rotates each plane 90 degrees counterclockwise in its stored array, and applies square Lanczos resizing. The JSON output includes the retained source indices and a probability row for each of the five folds. [Slice preparation](safenet2d/data.py) · [Volume scoring](safenet2d/inference.py)
+
+The indexed slice loader scales one plane at a time and preserves its stored orientation. The volume adapter uses a different intensity range and orientation. Table S150 defines the aggregation and cutoffs. The adapter provides a reference input path and has not been verified against the original Wuxi input tensors.
 
 Run the preparation steps on generated data without model code or weights.
 
@@ -33,7 +39,7 @@ print(slice_image.shape, indices.tolist(), first_volume_image.shape)
 
 ## Adult MR-ART inputs
 
-The separate adult dataset uses a target grid of `32 × 224 × 224` in depth, height, and width, as specified in the manuscript. The loader converts stored array order to ZYX for the tensor, applies a whole-volume z-score, and uses area interpolation to reach that grid. The output is a single-channel tensor shaped `[1, 32, 224, 224]`. Effective voxel spacing depends on the source volume. Use the public participant-grouped fold plan when preparing a manifest. [Implementation](safenet3d/data.py) · [Manifest command](safenet3d/README.md)
+The separate adult dataset uses a target grid of `32 × 224 × 224` in depth, height, and width, as specified in the manuscript. The loader converts stored array order to ZYX for the tensor, applies a whole-volume z-score, and uses area interpolation to reach that grid. The output is a single-channel tensor shaped `[1, 32, 224, 224]`. Effective voxel spacing depends on the source volume. [Implementation](safenet3d/data.py) · [Manifest command and split scope](safenet3d/README.md)
 
 ```python
 from safenet3d.data import read_volume
