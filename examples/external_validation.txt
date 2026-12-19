@@ -38,7 +38,8 @@ within reference-label groups, without consulting model predictions.
 
 How the five folds contribute
 -----------------------------
-For each external volume, give all five models for that sequence the same
+The study used the five validation-selected checkpoints for each sequence
+that are provided in the weights directory. For each volume, give them the same
 nonblank axial slices in the same order. Standardize the inputs using each
 model's own training statistics. The decision rules were fixed internally.
 

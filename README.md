@@ -28,7 +28,7 @@ python -m safenet2d infer-slice --sequence T1 --input demo/2d/T1_00.png --device
 python -m safenet2d infer-volume --sequence T2 --input demo/2d/T2_volume.nii.gz --device cpu
 ```
 
-Inference runs locally. Omit `--device cpu` to use CUDA when available. The CLI verifies the selected sequence against the bundled [SHA-256 checksums](weights/SHA256SUMS) before loading its five models.
+Inference runs locally. Omit `--device cpu` to use CUDA when available. When using the default weights, the CLI verifies the selected sequence against the bundled [SHA-256 checksums](weights/SHA256SUMS) before loading its five models.
 
 The demo command creates labeled synthetic PNG slices, a CSV manifest, and two NIfTI volumes in a new directory. To inspect a prepared slice, run the following Python code from the same directory as this README.
 
@@ -64,11 +64,22 @@ For a volume, the loader uses whole-volume intensity scaling, omits blank slices
 
 ## About the weights
 
-These are **2D research checkpoints** for pediatric T1WI and T2WI. Each model was trained for 200 epochs using a historical train/test split without a separate validation set. Within each fold, the epoch with the highest test accuracy was retained. Ties were resolved by the lower of sensitivity and specificity, then balanced accuracy, ROC-AUC, and the earlier epoch. These test sets participated in checkpoint selection, so their scores cannot provide an independent estimate of generalization. A previously identified duplicate examination across two historical T2 folds was retained. The checkpoints are provided for inference and do not establish the performance of the five-model ensemble or the volume cutoffs on new data.
+The repository provides the ten pediatric SAFE-Net checkpoints used in the study. The authors matched each file to its training and partition records. Each sequence has five independently fitted models. The filenames use zero-based indices, so `fold_0.pt` through `fold_4.pt` correspond to folds 1 through 5 in Table S1.
 
-The files contain model parameters and buffers, the sequence and fold, the image size and classifier dropout, and two normalization constants. They omit scan files, participant identifiers, split manifests, per-image predictions and training histories. Use `infer-slice` and `infer-volume` for these files. The `evaluate` command checks the partition digest of a checkpoint from your own local training run.
+| Sequence | Files | Internal slice evaluation | External volume evaluation |
+| --- | --- | --- | --- |
+| T1WI | [Five T1WI checkpoints](weights/T1/) | Table 3, one held-out model per child | Table 6, all five T1WI models |
+| T2WI | [Five T2WI checkpoints](weights/T2/) | Table 4, one held-out model per child | Table 6, all five T2WI models |
 
-The [partition examples](#data-partitions) and [validation-based selection procedure](#fitting-and-selection) below describe the study protocol. The bundled inference weights come from the separate training runs described above. They apply only to the pediatric 2D workflow.
+For each 200-epoch run, selection used the highest validation ROC-AUC, followed by higher validation balanced accuracy at 0.50 and then the earlier epoch. Outer test observations played no role in selecting models. Within each sequence, all examinations from a child stayed in a single partition in each run. Both T2WI project IDs for the same child were in the fifth test fold. The authors verified that no T2WI examination appeared in more than one test fold.
+
+For a new image, `infer-slice` averages the five probabilities by default. To score an internal test slice, use `--checkpoint` with its own held-out model. For external volumes, `infer-volume` applies the [sequence-specific rule](#score-a-volume-from-slice-probabilities) to all five models. The study's participant assignments are restricted, so the public examples cannot identify an internal child's fold.
+
+The inference files contain the model state, sequence, fold, image size, classifier dropout and training normalization constants. Study images, identifiers, individual assignments, predictions and training histories remain outside this release. Use `infer-slice` and `infer-volume` for these files. The `evaluate` command requires a partition digest from your own local training run.
+
+### Check inference without study data
+
+Run `python examples/check_inference.py` from the repository root. The [inference check](examples/check_inference.py) creates temporary synthetic images, checks the bundled files against [their SHA-256 digests](weights/SHA256SUMS), and exercises both sequences on the CPU. It checks single-model and ensemble predictions, blank-slice removal and the two volume decision rules. These checks test software behavior. Recalculating cohort performance requires the original data and individual assignments.
 
 ## Data partitions
 

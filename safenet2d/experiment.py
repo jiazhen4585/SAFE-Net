@@ -83,10 +83,13 @@ def read_checkpoint(path, device, sequence=None, fold=None, expected_partition=N
     if expected_partition is not None and state.get("partition_sha256") != expected_partition:
         raise ValueError("Cannot verify the evaluation partition against the training checkpoint")
     normalization = state["normalization"]
+    mean, std = float(normalization["mean"]), float(normalization["std"])
+    if not np.isfinite(mean) or not np.isfinite(std) or std <= 0:
+        raise ValueError("Checkpoint normalization requires a finite mean and a positive finite SD")
     image_size = state["image_size"]
     model = SafeNet2D(image_size=image_size, classifier_dropout=state["recipe"]["classifier_dropout"])
     model.load_state_dict(state["model"], strict=True)
-    return model.to(device).eval(), image_size, (float(normalization["mean"]), float(normalization["std"]))
+    return model.to(device).eval(), image_size, (mean, std)
 
 
 def fit_candidate(rows, normalization, recipe, config, device, on_improvement):
