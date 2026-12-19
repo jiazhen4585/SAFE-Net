@@ -15,6 +15,8 @@ Both paths resize to a square using floating-point Lanczos interpolation and cli
 
 ### Local manifest
 
+This section is for training and evaluation. The `infer-slice` and `infer-volume` commands use the normalization stored in each weight file and need no local manifest.
+
 Create a CSV with the following fields. Keep the file on your own system.
 
 | Field | Values |

@@ -6,35 +6,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-
-class AmplitudeFDSG(nn.Module):
-    """FDSG interface. The implementation is planned for a future release."""
-
-    def __init__(self, channels, gain=None):
-        raise NotImplementedError("FDSG is unavailable in this release of SAFE-Net.")
-
-    def forward(self, x):
-        raise NotImplementedError("FDSG is unavailable in this release of SAFE-Net.")
-
-
-class AnisotropicArtifactPerception(nn.Module):
-    """AAP interface. The implementation is planned for a future release."""
-
-    def __init__(self, channels, kernel_size):
-        raise NotImplementedError("AAP is unavailable in this release of SAFE-Net.")
-
-    def forward(self, x):
-        raise NotImplementedError("AAP is unavailable in this release of SAFE-Net.")
-
-
-class CRAF(nn.Module):
-    """CRAF interface. The implementation is planned for a future release."""
-
-    def __init__(self, heads=None):
-        raise NotImplementedError("CRAF is unavailable in this release of SAFE-Net.")
-
-    def forward(self, global_feature, local_tokens):
-        raise NotImplementedError("CRAF is unavailable in this release of SAFE-Net.")
+from .core import AmplitudeFDSG, AnisotropicArtifactPerception, CRAF
 
 
 class _Residual(nn.Module):
@@ -133,6 +105,8 @@ class SafeNet2D(nn.Module):
         super().__init__()
         if transformer_depth < 1 or transformer_heads < 1 or 256 % transformer_heads:
             raise ValueError("Transformer depth must be positive and heads must divide 256.")
+        if len(aap_kernels) != 2:
+            raise ValueError("Provide one AAP kernel size for each of stages 2 and 3.")
         height, width = (image_size, image_size) if isinstance(image_size, int) else image_size
         if min(height, width) < 16:
             raise ValueError("Configured image dimensions must be at least 16 pixels.")

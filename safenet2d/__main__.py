@@ -11,7 +11,7 @@ import torch
 from PIL import Image
 
 from .experiment import DEFAULT_RECIPE, evaluate, train, write_json
-from .inference import infer_slice, infer_volume
+from .inference import bundled_checkpoints, infer_slice, infer_slice_ensemble, infer_volume
 
 
 def create_demo(output):
@@ -62,8 +62,8 @@ def split_arguments(parser):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Prepare synthetic MRI inputs and inspect SAFE-Net 2D commands.",
-        epilog="Training, evaluation and image inference require the full FDSG, AAP and CRAF implementations.",
+        description="Train SAFE-Net or score MRI slices and volumes.",
+        epilog="Inference uses the five included weights for the requested sequence by default.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("make-demo", help="Create a one-fold synthetic input set for both sequences")
@@ -88,9 +88,10 @@ def main():
         device_and_sequence(inference)
         inference.add_argument("--input", type=Path, required=True)
         inference.add_argument("--out", type=Path)
-    slice_parser.add_argument("--checkpoint", type=Path, required=True)
+    slice_parser.add_argument("--checkpoint", type=Path, help="Use one checkpoint instead of the five-model mean")
     slice_parser.add_argument("--slice-index", type=int)
-    volume_parser.add_argument("--checkpoints", type=Path, nargs=5, required=True, metavar="CHECKPOINT")
+    volume_parser.add_argument("--checkpoints", type=Path, nargs=5, metavar="CHECKPOINT",
+                               help="Use five custom files in fold order 0 to 4")
     volume_parser.add_argument("--batch-size", type=positive_integer, default=8)
     args = parser.parse_args()
 
@@ -106,9 +107,13 @@ def main():
     if args.command == "evaluate":
         result = evaluate(args.manifest, args.sequence, args.fold, args.split, args.checkpoint, args.out, device, args.batch_size)
     elif args.command == "infer-slice":
-        result = infer_slice(args.input, args.checkpoint, args.sequence, device, args.slice_index)
+        if args.checkpoint is None:
+            result = infer_slice_ensemble(args.input, args.sequence, device, args.slice_index)
+        else:
+            result = infer_slice(args.input, args.checkpoint, args.sequence, device, args.slice_index)
     else:
-        result = infer_volume(args.input, args.checkpoints, args.sequence, device, args.batch_size)
+        checkpoints = args.checkpoints or bundled_checkpoints(args.sequence)
+        result = infer_volume(args.input, checkpoints, args.sequence, device, args.batch_size)
     if args.command != "evaluate" and args.out:
         write_json(args.out, result)
     else:

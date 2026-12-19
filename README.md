@@ -6,6 +6,7 @@ The pediatric external evaluation combines five 2D models for each complete sequ
 
 ## What you can run
 
+- [Run inference on a slice or complete volume](#run-inference-on-your-images) with five pretrained models for each sequence.
 - [Prepare pediatric MRI slices](PREPROCESSING.md) from synthetic examples, local NIfTI volumes, or prepared grayscale images.
 - [Explore the data partitions](#data-partitions) with fictional participant codes and aggregate counts.
 - [Score a volume](#score-a-volume-from-slice-probabilities) from a matrix of slice probabilities.
@@ -14,18 +15,22 @@ The pediatric external evaluation combines five 2D models for each complete sequ
 
 For the experiment settings, see [2D training and evaluation](#2d-training-and-evaluation), [volume cutoff selection](PREPROCESSING.md#how-the-volume-cutoffs-were-chosen) and the [adult training protocol](safenet3d/README.md#adult-3d-experiment).
 
-The [2D network](safenet2d/model.py) includes the Transformer and CNN branches and the interfaces for Frequency-Domain Statistical Gating (FDSG), Anisotropic Artifact Perception (AAP), and Cross-Representation Attention Fusion (CRAF). **We plan to release the three module implementations and matching inference weights here upon formal acceptance.** The interfaces currently raise `NotImplementedError`. You can inspect the training and evaluation code and run the checks above. End-to-end training requires the full modules. Inference from images also requires trained weights.
+The [2D model](safenet2d/model.py) combines Transformer and CNN features. The [core implementation](safenet2d/core.py) includes amplitude-only Frequency-Domain Statistical Gating (FDSG), Anisotropic Artifact Perception (AAP), and gated Cross-Representation Attention Fusion (CRAF).
 
 ## Quick start
 
-Run these commands from the repository root in a clean Python environment. The [pinned dependencies](requirements.txt) and Python 3.9.18 describe the public examples. These versions identify the example environment only. The exact source revision and GPU environment of the original runs are unspecified.
+Clone the repository or download the complete ZIP. It includes [ten PyTorch checkpoints](weights/) totaling about 224 MB. Run these commands from the repository root in a clean Python environment. The [pinned dependencies](requirements.txt) and Python 3.9.18 describe the public examples. These versions identify the example environment only. The exact source revision and GPU environment of the original runs are unspecified.
 
 ```sh
 python -m pip install -r requirements.txt
 python -m safenet2d make-demo --out demo/2d
+python -m safenet2d infer-slice --sequence T1 --input demo/2d/T1_00.png --device cpu
+python -m safenet2d infer-volume --sequence T2 --input demo/2d/T2_volume.nii.gz --device cpu
 ```
 
-The command creates labeled synthetic PNG slices, a CSV manifest, and two NIfTI volumes in a new directory. To inspect a prepared slice, run the following Python code from the same directory as this README.
+Inference runs locally. Omit `--device cpu` to use CUDA when available. The CLI verifies the selected sequence against the bundled [SHA-256 checksums](weights/SHA256SUMS) before loading its five models.
+
+The demo command creates labeled synthetic PNG slices, a CSV manifest, and two NIfTI volumes in a new directory. To inspect a prepared slice, run the following Python code from the same directory as this README.
 
 ```python
 from safenet2d.data import read_slice, read_splits
@@ -37,6 +42,33 @@ print(image.shape)  # (512, 512)
 ```
 
 See the [preprocessing guide](PREPROCESSING.md) for the input formats, geometry, normalization, and local split checks.
+
+## Run inference on your images
+
+**One slice.** Use a prepared 8-bit grayscale PNG, or supply a zero-based axial index for a scalar NIfTI scan. The index refers to the last stored axis. Replace the example paths with your own paths.
+
+```sh
+python -m safenet2d infer-slice --sequence T1 --input slice.png --out predictions/t1.json
+python -m safenet2d infer-slice --sequence T2 --input scan.nii.gz --slice-index 12 --out predictions/t2.json
+```
+
+The JSON field `fold_probabilities` lists five probabilities in fold order 0–4. Each model applies its own training normalization. The arithmetic mean is `probability`, and `artifact_present` is 1 when the mean is at least 0.50. To use one model, add `--checkpoint weights/T1/fold_0.pt` for T1 or the corresponding T2 path. A single checkpoint returns one probability.
+
+**A complete volume.** Use an axial `.nii` or `.nii.gz` file. The command runs the five models on the same retained slices and returns their probabilities, stored slice indices, a sequence-specific score, the threshold, and the binary decision.
+
+```sh
+python -m safenet2d infer-volume --sequence T1 --input scan.nii.gz --batch-size 2 --out predictions/volume.json
+```
+
+For a volume, the loader uses whole-volume intensity scaling, omits blank slices and rotates each retained plane 90° counterclockwise. Indexed single-slice inference uses per-slice scaling and preserves stored orientation. See [preprocessing](PREPROCESSING.md) before comparing the two paths. To override the bundled volume models, pass five paths to `--checkpoints` in fold order 0–4, all for the chosen sequence.
+
+## About the weights
+
+These are **2D research checkpoints** for pediatric T1WI and T2WI. Each model was trained for 200 epochs using a historical train/test split without a separate validation set. Within each fold, the epoch with the highest test accuracy was retained. Ties were resolved by the lower of sensitivity and specificity, then balanced accuracy, ROC-AUC, and the earlier epoch. These test sets participated in checkpoint selection, so their scores cannot provide an independent estimate of generalization. A previously identified duplicate examination across two historical T2 folds was retained. The checkpoints are provided for inference and do not establish the performance of the five-model ensemble or the volume cutoffs on new data.
+
+The files contain model parameters and buffers, the sequence and fold, the image size and classifier dropout, and two normalization constants. They omit scan files, participant identifiers, split manifests, per-image predictions and training histories. Use `infer-slice` and `infer-volume` for these files. The `evaluate` command checks the partition digest of a checkpoint from your own local training run.
+
+The [partition examples](#data-partitions) and [validation-based selection procedure](#fitting-and-selection) below describe the study protocol. The bundled inference weights come from the separate training runs described above. They apply only to the pediatric 2D workflow.
 
 ## Data partitions
 
@@ -130,7 +162,7 @@ External volume evaluation uses a different sampling unit. See the [external val
 
 ## Data availability
 
-The participating institutions share responsibility for access to and use of the multicenter pediatric MRI data. Unrestricted public download is currently unavailable. Access depends on institutional approvals, consent conditions, and data-use agreements. The planned inference release will let users process their own images.
+The participating institutions share responsibility for access to and use of the multicenter pediatric MRI data. Unrestricted public download is currently unavailable. Access depends on institutional approvals, consent conditions, and data-use agreements. You can run inference locally on your own images without access to the study data.
 
 [Download MR-ART v1.0.2 directly from OpenNeuro (ds004173)](https://openneuro.org/datasets/ds004173/versions/1.0.2) for the adult 3D workflow.
 
