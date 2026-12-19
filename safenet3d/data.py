@@ -1,6 +1,7 @@
 """Index and preprocess adult MR-ART volumes."""
 
 import csv
+import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -91,17 +92,54 @@ def read_fold(path, fold):
     return splits
 
 
+def _prefilter(volume, target):
+    """Low-pass each shrinking axis before area resampling (N, C, Z, Y, X)."""
+    for axis, (size, output) in enumerate(zip(volume.shape[2:], target), start=2):
+        if size <= output:
+            continue
+        # Public defaults in source voxels. Keep the kernel separable so
+        # filtering a full-resolution scan does not require a 3D patch array.
+        sigma = 0.5 * math.sqrt((size / output) ** 2 - 1.0)
+        radius = math.ceil(3 * sigma)
+        offsets = torch.arange(-radius, radius + 1, dtype=volume.dtype)
+        weights = torch.softmax(-0.5 * (offsets / sigma).square(), dim=0)
+        padding = [0] * 6
+        pair = 2 * (4 - axis)
+        padding[pair:pair + 2] = [radius, radius]
+        padded = F.pad(volume, padding, mode="replicate")
+        filtered = torch.zeros_like(volume)
+        for offset, weight in enumerate(weights.tolist()):
+            filtered.add_(padded.narrow(axis, offset, size), alpha=weight)
+        volume = filtered
+    return volume
+
+
+def _resize_volume(volume):
+    """Fit the axial plane to the target rectangle, then pad symmetrically."""
+    depth, height, width = MODEL_SHAPE
+    h, w = volume.shape[-2:]
+    scale = min(height / h, width / w)
+    new_h, new_w = max(1, round(h * scale)), max(1, round(w * scale))
+    target = (depth, new_h, new_w)
+    filtered = _prefilter(volume, target)
+    resized = F.interpolate(filtered, size=target, mode="area")
+    dh, dw = height - new_h, width - new_w
+    return F.pad(resized, (dw // 2, dw - dw // 2, dh // 2, dh - dh // 2), value=0.0)
+
+
 def read_volume(path):
-    """Use stored array order, full-volume population z-score and area resizing."""
+    """Load stored XYZ as ZYX, standardize, prefilter, resize and pad."""
     source = nib.load(str(path))
-    if len(source.shape) != 3:
+    if len(source.shape) != 3 or min(source.shape) < 1:
         raise ValueError(f"Expected a scalar 3D NIfTI volume: {path}")
     array = source.get_fdata(dtype=np.float32).transpose(2, 1, 0)
     if not np.isfinite(array).all():
         raise ValueError(f"Non-finite voxels in NIfTI volume: {path}")
-    array = (array - array.mean()) / max(float(array.std()), 1e-8)
+    mean = float(array.mean(dtype=np.float64))
+    std = float(array.std(dtype=np.float64))
+    array = (array - mean) / max(std, 1e-8)
     tensor = torch.from_numpy(np.ascontiguousarray(array))[None, None]
-    return F.interpolate(tensor, size=MODEL_SHAPE, mode="area").squeeze(0)
+    return _resize_volume(tensor).squeeze(0)
 
 
 class VolumeDataset(Dataset):

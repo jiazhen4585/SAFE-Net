@@ -46,8 +46,9 @@ T1WI  Count slices with probability >= 0.95 for each model. Average the
       five counts. A mean of at least 3.0 gives a positive decision.
 
 T2WI  Average the five probabilities for each slice. Take the linearly
-      interpolated 95th percentile across those slice means. A score of
-      at least 0.79 gives a positive decision.
+      interpolated 95th percentile across those slice means. For N eligible
+      slices the zero-based rank is 0.95 * (N - 1). A score of at least
+      0.79 gives a positive decision.
 
 Accuracy uses the combined decision. For ROC-AUC, rank all volumes of one
 sequence separately for each model using its count (T1WI) or its own 95th
@@ -57,3 +58,16 @@ For comparison, the internal T2WI threshold search used one out-of-fold
 model per child. That model excluded the child from training and validation.
 The aggregate_probabilities function in safenet2d/inference.py computes
 the external five-model score and returns the corresponding cutoff.
+
+Uncertainty within the selected records
+---------------------------------------
+For each sequence, use Wilson intervals for accuracy, sensitivity,
+specificity and predictive values. For F1, resample the four classification
+counts with a multinomial bootstrap (5,000 replicates).
+
+For the mean ROC-AUC, sample volumes with replacement within each reference
+class, preserving the class sizes. Use the same sampled records for all five
+models, including repeated selections. Give tied positive-negative pairs
+half credit. Take the 2.5th and 97.5th percentiles of the 5,000 replicate
+means. These intervals do not capture uncertainty from the initial selection
+of volumes based on earlier results.

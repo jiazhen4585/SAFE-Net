@@ -24,7 +24,7 @@ Create a CSV with the following fields. Keep the file on your own system.
 | `split` | `fit`, `val`, or `test` |
 | `subject_id` | A consistent local identifier for a child across all scans and repeat examinations |
 | `path` | Absolute path or a path relative to the CSV directory |
-| `label` | 0 for artifact-free, 1 for artifact-present |
+| `label` | 1 when visible degradation is judged likely to affect diagnostic interpretation, 0 otherwise |
 | `slice_index` | Zero-based plane index for NIfTI inputs. This column is optional for prepared images. |
 
 Keep all observations from each child in one role per fold within each sequence. Map linked project IDs to the same `subject_id` before splitting. Each partition must contain both classes. In a complete five-fold manifest, each child belongs to the outer test set exactly once per sequence. The synthetic demo contains only fold 0.
@@ -50,6 +50,16 @@ The volume loader computes the 2nd and 98th percentiles across the **entire volu
 
 The indexed slice loader uses per-slice scaling and preserves the stored orientation. Use [`complete_volume_slices`](safenet2d/data.py) to inspect the inputs for volume scoring. The [five-model aggregation example](README.md#score-a-volume-from-slice-probabilities) explains how to combine probabilities.
 
+### How the volume cutoffs were chosen
+
+The internal analysis used complete source series with their own volume labels. For T1WI the empirical rule required at least three slices with probability ≥ 0.95. The internal T1WI cohort contained 568 volumes.
+
+The internal T2WI search used each child's single held-out model, which had excluded that child from both fitting and validation. It clipped intensities at the 1st and 99th percentiles of positive voxels, preserved slice orientation and used bicubic resizing with aspect ratio preserved and padding to 512 × 512. The score was the 95th percentile of that model's slice probabilities.
+
+The search evaluated 100 equally spaced cutoffs from 0.16476037 to 0.89960111. The 85th value (0.78826160) maximized accuracy on both the full 530 volumes and the 528 remaining after excluding one child's two volumes. Rounding to 0.79 changed four decisions in the restricted set. The external evaluation used the rounded cutoff.
+
+The [external workflow](examples/external_validation.txt) uses whole-volume 2nd and 98th percentiles, rotation and five models. The public volume loader implements this external path. It does not rerun the internal cutoff search. No external records entered model selection or threshold calibration.
+
 ### Try both input paths
 
 From the repository root, generate a new set of example files.
@@ -71,7 +81,14 @@ print(slice_image.shape, indices.tolist(), first_volume_image.shape)
 
 ## Adult MR-ART inputs
 
-The [3D loader](safenet3d/data.py) transposes the stored voxel array from XYZ to ZYX, applies a whole-volume z-score, and uses area interpolation to produce a 32 × 224 × 224 grid in depth, height, and width. Effective voxel spacing depends on the source volume.
+The [3D loader](safenet3d/data.py) processes each adult scan independently.
+
+1. Check for a finite scalar 3D array. Transpose the stored voxel axes from XYZ to ZYX and retain their directions. No affine-based flips are applied.
+2. Standardize the entire volume without clipping. Subtract its mean and divide by its population standard deviation with a minimum divisor of `1e-8`.
+3. Set the target depth to 32. Scale the two in-plane dimensions by the same factor so the longer side spans 224 pixels.
+4. Apply a separate low-pass filter along each shrinking axis before area interpolation. Pad the resized planes to 224 × 224. The final grid has one channel and source-dependent physical spacing.
+
+**Public implementation defaults.** The protocol specifies antialiasing and aspect-preserving padding. The original kernel, its parameters and the padding convention are unverified. To make this implementation reproducible, `_prefilter` uses a separable Gaussian for each reduction ratio `r = input_size / resized_size > 1`, with `sigma = 0.5 * sqrt(r² - 1)` in input voxels, radius `ceil(3 * sigma)` and replicated edges. `_resize_volume` rounds each in-plane size to the nearest pixel (minimum one), then centers the resized plane with zero padding in standardized units. An odd extra pixel goes on the bottom or right.
 
 Follow the [local scan indexing instructions](safenet3d/README.md) and pass the path of a downloaded scan to the loader.
 

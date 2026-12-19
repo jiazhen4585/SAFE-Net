@@ -117,7 +117,7 @@ class _BasicBlock(nn.Module):
 
 
 class SafeNet2D(nn.Module):
-    """Map grayscale slices to two logits, with artifact presence at index 1.
+    """Map grayscale slices to two logits, with the positive class at index 1.
 
     ``image_size`` sets the learned patch grid. The default of 512 gives a
     32 by 32 grid. The grid must match the one used to train the checkpoint.
@@ -127,7 +127,7 @@ class SafeNet2D(nn.Module):
 
     def __init__(
         self, *, image_size=512, transformer_depth=2,
-        transformer_heads=8, craf_heads=None, aap_kernels=(None, None), fdsg_gain=None,
+        transformer_heads=8, craf_heads=8, aap_kernels=(9, 7), fdsg_gain=0.1,
         classifier_dropout=0.3,
     ):
         super().__init__()

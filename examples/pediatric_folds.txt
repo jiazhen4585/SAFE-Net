@@ -82,7 +82,9 @@ project IDs in that test set.
 
 Test slices by reference label
 ------------------------------
-Each pair gives artifact-present (1) / artifact-free (0) slices.
+Each pair gives reference-positive (1) / reference-negative (0) slices.
+A positive slice shows degradation judged likely to affect diagnostic
+interpretation. A negative slice falls below this criterion.
 
 Sequence  Split 1    Split 2    Split 3    Split 4    Split 5
 T1WI      2530/1987  2049/2217  2217/2072  2152/2338  2397/1928
