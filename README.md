@@ -5,6 +5,7 @@ SAFE-Net classifies pediatric brain MRI slices as artifact-free or artifact-pres
 ## What you can run
 
 - [Prepare pediatric MRI slices](PREPROCESSING.md) from synthetic examples, local NIfTI volumes, or prepared grayscale images.
+- [Explore the data partitions](#data-partitions) with fictional participant codes and aggregate counts.
 - [Score a volume](#score-a-volume-from-slice-probabilities) from a matrix of slice probabilities.
 - [Index and preprocess adult MR-ART scans](safenet3d/README.md) from a local download.
 
@@ -29,6 +30,25 @@ print(image.shape)  # (512, 512)
 ```
 
 See the [preprocessing guide](PREPROCESSING.md) for the input formats, geometry, normalization, and local split checks.
+
+## Data partitions
+
+**All participant and project codes in the examples are fictional.** The counts describe the full cohorts. The examples show how to group scans without disclosing individual assignments.
+
+| Workflow | Population | Partition details |
+| --- | --- | --- |
+| [Pediatric 2D classification](examples/pediatric_folds.txt) | 451 children in Ped-ART | Separate five-fold splits for T1WI and T2WI, with all scans from each child kept together within a sequence |
+| [Pediatric external validation](examples/external_validation.txt) | 70 children at a separate site | 64 T1WI and 46 T2WI volumes, each scored by all five models for its sequence |
+| [Adult 3D classification](examples/mrart_folds.txt) | 148 adults in MR-ART | Five participant-level folds covering 436 scans in a separate experiment |
+
+| Example code | Role | 2D `split` value | 3D `split` value |
+| --- | --- | --- | --- |
+| `TR` | Training | `fit` | `train` |
+| `VA` | Internal validation for model selection | `val` | `val` |
+| `TE` | Held-out testing | `test` | `test` |
+| `EX` | External validation of complete pediatric volumes | Separate evaluation | Does not apply |
+
+Use the lowercase values in local split files. Keep external volumes outside the internal folds. See the [2D manifest fields](PREPROCESSING.md#local-manifest) and [3D indexing instructions](safenet3d/README.md#use-a-local-split) for the input formats.
 
 ## Score a volume from slice probabilities
 
@@ -75,4 +95,4 @@ The participating institutions share responsibility for access to and use of the
 
 [Download MR-ART v1.0.2 directly from OpenNeuro (ds004173)](https://openneuro.org/datasets/ds004173/versions/1.0.2) for the adult 3D workflow.
 
-This repository contains no MRI scans or dataset split manifests. Keep local images, participant identifiers, split files, and predictions outside version control.
+This repository contains no MRI scans or individual split assignments from either dataset. Keep local images, participant identifiers, split files, and predictions outside version control.

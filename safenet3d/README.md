@@ -16,4 +16,6 @@ The command searches for T1w files with the acquisition labels `standard`, `head
 
 To call [`read_fold`](data.py), add `fold` and `split` columns to a private copy of the index. Assign each participant's acquisitions the same role (`train`, `val`, or `test`) within each fold. The loader checks participant separation and duplicate scans.
 
+The [MR-ART fold example](../examples/mrart_folds.txt) shows how to keep all available acquisitions together. It includes participant and volume counts for all five folds and uses fictional codes.
+
 See the [3D input example](../PREPROCESSING.md#adult-mr-art-inputs) for the tensor dimensions and intensity transforms. For pediatric slice aggregation, use the [2D volume scoring function](../README.md#score-a-volume-from-slice-probabilities).

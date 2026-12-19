@@ -1,0 +1,59 @@
+Pediatric external validation | Complete MRI volumes
+====================================================
+
+EX denotes external evaluation at a separate hospital. All codes below are
+fictional. The example shows how a child with both sequences contributes
+two volume records but counts as one child.
+
+Child      Volume       Sequence  Role  Models used
+DEMO-XA    demo-xa-t1   T1WI      EX    All five T1WI models
+DEMO-XA    demo-xa-t2   T2WI      EX    All five T2WI models
+DEMO-XB    demo-xb-t1   T1WI      EX    All five T1WI models
+DEMO-XC    demo-xc-t2   T2WI      EX    All five T2WI models
+
+Keep EX records in a separate evaluation set with no internal fold number.
+The 2D loader accepts fit, val and test for internal runs. Never use EX
+records for fitting, normalization statistics, checkpoint selection or
+threshold calibration.
+
+Full external cohort
+--------------------
+Each of the 70 children contributed one volume per available sequence.
+40 contributed both sequences, 24 only T1WI and 6 only T2WI. This gives
+110 volumes. Evaluate the two sequences separately.
+
+Sequence  Volumes  Reference positive  Reference negative
+T1WI           64                  15                  49
+T2WI           46                  20                  26
+
+Readers labeled a complete sequence positive if artifacts obscured relevant
+anatomy or could affect the answer to the clinical question. Mild artifacts
+that preserved readability counted as negative. Readers assigned labels
+independently of the model scores and decision thresholds.
+
+This retrospective evaluation is exploratory. Earlier classification
+results influenced selection of the first 32 T1WI and 23 T2WI volumes.
+The expansion added 32 T1WI and 23 T2WI volumes in a fixed hash order
+within reference-label groups, without consulting model predictions.
+
+How the five folds contribute
+-----------------------------
+For each external volume, give all five models for that sequence the same
+nonblank axial slices in the same order. Standardize the inputs using each
+model's own training statistics. The decision rules were fixed internally.
+
+T1WI  Count slices with probability >= 0.95 for each model. Average the
+      five counts. A mean of at least 3.0 gives a positive decision.
+
+T2WI  Average the five probabilities for each slice. Take the linearly
+      interpolated 95th percentile across those slice means. A score of
+      at least 0.79 gives a positive decision.
+
+Accuracy uses the combined decision. For ROC-AUC, rank all volumes of one
+sequence separately for each model using its count (T1WI) or its own 95th
+percentile (T2WI). Average the five model AUCs with equal weights.
+
+For comparison, the internal T2WI threshold search used one out-of-fold
+model per child. That model excluded the child from training and validation.
+The aggregate_probabilities function in safenet2d/inference.py computes
+the external five-model score and returns the corresponding cutoff.

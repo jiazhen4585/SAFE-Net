@@ -1,0 +1,62 @@
+MR-ART | Adult 3D classification
+================================
+
+This experiment uses adult T1-weighted volumes and its own five folds.
+Pediatric external validation is described in external_validation.txt.
+The participant codes below are fictional. No actual assignments are listed.
+
+TR = training (train)    VA = validation (val)    TE = outer test (test)
+
+Participant  Available scans     A    B    C    D    E
+DEMO-MA      STAND,HM1,HM2       TE   TR   TR   VA   TR
+DEMO-MB      STAND,HM2           VA   TE   TR   TR   TR
+DEMO-MC      STAND,HM1,HM2       TR   VA   TE   TR   TR
+DEMO-MD      STAND,HM1,HM2       TR   TR   VA   TE   VA
+DEMO-ME      STAND,HM1,HM2       TR   TR   TR   TR   TE
+
+Each column is one run. In fold B both available scans from DEMO-MB are
+in the test set. Keep one subject_id for all acquisitions from that adult.
+Use one row per available scan for each fold in a local file. Leave missing
+acquisitions out. The example illustrates grouping only.
+
+Full cohort and fold construction
+---------------------------------
+MR-ART v1.0.2 contains 436 volumes from 148 adults. Each adult has one
+standard acquisition (STAND, class 0). Instructed motion acquisitions
+(HM1 and HM2, class 1) contribute 141 and 147 volumes, respectively.
+Eight adults lack one motion scan each.
+
+Randomly assign participants to five outer folds with seed 42, aiming to
+balance participant counts and motion conditions. For each run, reserve
+one fold for testing. From the other four folds, draw 12 adults for
+validation with seed 42 + f, where f is the original numeric fold index.
+Use the remaining adults for training. Each adult enters testing once.
+The letters A through E label the summary columns. Seeds and counts alone
+cannot recover the original assignments.
+
+Each cell gives participants / volumes.
+
+Fold    TR        VA       TE
+A       107/314   12/35    29/87
+B       107/317   12/35    29/84
+C       106/312   12/35    30/89
+D       106/314   12/34    30/88
+E       106/312   12/36    30/88
+
+Test volumes by acquisition
+---------------------------
+Fold    STAND    HM1    HM2    Total
+A          29     29     29       87
+B          29     26     29       84
+C          30     29     30       89
+D          30     29     29       88
+E          30     28     30       88
+Total     148    141    147      436
+
+Validation ROC-AUC determined checkpoint selection. Higher overall
+validation accuracy broke ties, followed by the earlier epoch. The test
+set served only for evaluation.
+
+The public 3D tools index and preprocess local scans. The prepare command
+does not assign folds. Use integer fold values and train, val or test in
+the split column when calling read_fold. See safenet3d/README.md.

@@ -1,0 +1,93 @@
+Ped-ART | Pediatric 2D slice classification
+==========================================
+
+The codes in the example are fictional. The aggregate tables below give the
+full cohort counts. This file contains no individual study assignments.
+
+How to read the example
+-----------------------
+TR = training (fit)    VA = validation (val)    TE = outer test (test)
+
+Each column is a separate run. Split numbers 1 through 5 correspond to
+values 0 through 4 in the 2D loader's fold column. Read one row across
+to see when a child is held out. Read down a column within one sequence
+to see the three roles for that run.
+
+Sequence  Child   Project    1    2    3    4    5
+T1WI      DEMO-B  t1-b       TR   VA   TE   TR   TR
+T1WI      DEMO-C  t1-c       TE   TR   TR   TR   VA
+T1WI      DEMO-D  t1-d       VA   TE   TR   TR   TR
+T1WI      DEMO-E  t1-e       TR   TR   TR   VA   TE
+T1WI      DEMO-G  t1-g       TR   TR   VA   TE   TR
+
+T2WI      DEMO-A  t2-a1      TR   TR   TR   TR   TE
+T2WI      DEMO-A  t2-a2      TR   TR   TR   TR   TE
+T2WI      DEMO-B  t2-b       TE   TR   TR   VA   TR
+T2WI      DEMO-C  t2-c       VA   TE   TR   TR   VA
+T2WI      DEMO-D  t2-d       TR   VA   TE   TR   TR
+T2WI      DEMO-E  t2-e       TR   TR   VA   TE   TR
+
+In T2WI split 5, both projects for DEMO-A belong to the test set. Enter
+DEMO-A as subject_id for both projects. Assigning even one of these scans
+to training would put the same child on both sides of the evaluation.
+DEMO-B has different test splits for T1WI and T2WI because each sequence
+has its own folds. These few examples illustrate roles only. Their sizes
+and proportions do not represent the cohort.
+
+How the folds were formed
+-------------------------
+1. Group all slices, series and repeat examinations by child within each
+   sequence. Keep positive and negative slices from the same child together.
+2. Form five outer folds separately for T1WI and T2WI. Balance the numbers
+   of children and positive and negative slices as closely as possible.
+3. Hold out one fold for testing. Select the validation children from the
+   other four folds and use the remaining children for training. Each child
+   enters the test set once per available sequence. Validation membership
+   can vary across runs.
+4. Estimate normalization statistics on training slices only. Apply
+   augmentation and class balancing only during training. Use validation
+   for configuration and checkpoint selection. Evaluate each held-out
+   slice once. Use continuous scores for ROC-AUC and a fixed probability
+   cutoff of 0.50 for binary decisions.
+
+Full cohort
+-----------
+Of 451 children, 405 contributed both sequences, 36 only T1WI and 10 only
+T2WI. The counts below refer to the slice classification task.
+
+Sequence  Children  Project IDs  Source volumes  Slices   Positive  Negative
+T1WI           441          441             568   21887      11345     10542
+T2WI           415          416             530   14430       7278      7152
+
+Each cell below gives children / project IDs / source volumes / slices.
+Each row covers the entire sequence cohort. Only the test columns can be
+added across the five rows without counting the same children repeatedly.
+
+Sequence  Split   TR                  VA               TE
+T1WI        1     317/317/408/15609   35/35/45/1761    89/89/115/4517
+T1WI        2     318/318/410/15877   35/35/45/1744    88/88/113/4266
+T1WI        3     319/319/411/15866   35/35/45/1732    87/87/112/4289
+T1WI        4     316/316/407/15675   35/35/45/1722    90/90/116/4490
+T1WI        5     319/319/411/15772   35/35/45/1790    87/87/112/4325
+
+T2WI        1     296/297/378/10314   33/33/42/1114    86/86/110/3002
+T2WI        2     300/301/384/10443   33/33/42/1151    82/82/104/2836
+T2WI        3     299/300/382/10456   33/33/42/1109    83/83/106/2865
+T2WI        4     301/302/385/10515   33/33/42/1104    81/81/103/2811
+T2WI        5     299/299/381/10315   33/33/42/1199    83/84/107/2916
+
+One child had two linked T2WI project IDs. Both stayed in training for
+splits 1 through 4 and in testing for split 5, giving 83 children and 84
+project IDs in that test set.
+
+Test slices by reference label
+------------------------------
+Each pair gives artifact-present (1) / artifact-free (0) slices.
+
+Sequence  Split 1    Split 2    Split 3    Split 4    Split 5
+T1WI      2530/1987  2049/2217  2217/2072  2152/2338  2397/1928
+T2WI      1480/1522  1485/1351  1412/1453  1376/1435  1525/1391
+
+The 530 T2WI source volumes above include the two volumes excluded from
+the separate internal complete-volume analysis (528 volumes, 414 children).
+See external_validation.txt for the separate pediatric external cohort.

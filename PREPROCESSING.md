@@ -27,7 +27,9 @@ Create a CSV with the following fields. Keep the file on your own system.
 | `label` | 0 for artifact-free, 1 for artifact-present |
 | `slice_index` | Zero-based plane index for NIfTI inputs. This column is optional for prepared images. |
 
-Keep all observations from each child in one role per fold. Each partition must contain both classes. In a complete five-fold manifest, each child belongs to the outer test set exactly once per sequence. The synthetic demo contains only fold 0.
+Keep all observations from each child in one role per fold within each sequence. Map linked project IDs to the same `subject_id` before splitting. Each partition must contain both classes. In a complete five-fold manifest, each child belongs to the outer test set exactly once per sequence. The synthetic demo contains only fold 0.
+
+The [pediatric fold example](examples/pediatric_folds.txt) shows how two project IDs stay together and how T1WI and T2WI folds can differ. Keep [external validation volumes](examples/external_validation.txt) outside this CSV.
 
 The loader checks that each source file belongs to one subject, slice labels agree across folds, and all five folds cover the same inputs. It cannot identify duplicate images stored at different paths. The trainer saves a SHA-256 digest of the selected fold's roles, identifiers, paths, indices, and labels. Evaluation checks this digest against the supplied manifest. Image contents are outside the digest. Image inference uses the normalization stored in the checkpoint and requires no split file.
 
